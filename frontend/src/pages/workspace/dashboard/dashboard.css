@@ -258,3 +258,14 @@ dialog[open]{position:fixed;inset:0;height:fit-content}
 /* small screens: let the content column shrink to the screen instead of stretching the whole page */
 @media(max-width:900px){.app,.app.min{grid-template-columns:minmax(0,1fr)}.page,.app>main{min-width:0;max-width:100%}.tblw,.tw{overflow-x:auto}}
 @media(max-width:900px){.grid{grid-template-columns:minmax(0,1fr)}.grid>*{min-width:0}.ms{overflow-x:auto}}
+
+/* Keep task labels readable in either direction, including narrow screens. */
+workspace-dashboard .tk { padding: 13px 16px; grid-template-columns:minmax(0,1fr) auto auto }
+workspace-dashboard .tk b, workspace-dashboard .tk small { overflow-wrap:anywhere }
+workspace-dashboard .ms div:first-child::after { content: ''; background:var(--lime) }
+workspace-dashboard .ms b { font-size: 16px; display:block }
+@media(max-width:600px) {
+  workspace-dashboard .tk { grid-template-columns:minmax(0,1fr) auto; gap:6px }
+  workspace-dashboard .tk .due { grid-row:2; grid-column:2 }
+  workspace-dashboard .pj div:first-child { flex-wrap:wrap }
+}
