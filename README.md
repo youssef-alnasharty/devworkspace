@@ -1,13 +1,19 @@
-# DevWorkspace — Complete Developer Handoff Guide
+# DevWorkspace | Agency project dashboard
 
-Welcome to the **DevWorkspace** full-stack SaaS codebase!
+DevWorkspace helps an agency track work from a client brief to a reviewed file. The React and TypeScript interface supports English and Arabic. A Node.js API stores project data in PostgreSQL.
 
-This package contains everything needed to run, develop, test, and extend the complete application:
-- **Frontend** (`./frontend`): React 19, TypeScript, Vite MPA architecture, 36 responsive page templates, Phase 10 design system, and bidirectional Arabic (RTL) / English translation engine.
-- **Backend** (`./backend`): Modular monolith with Express/NestJS, Better Auth identity, PostgreSQL multi-tenant RLS, Redis/BullMQ event workers, SeaweedFS private storage, and ClamAV sandboxing.
-- **Environment & Secrets Included**: All `.env.local`, `phase2-api.env`, `phase4-api.env`, and database credentials are fully pre-configured for local development.
+## Try the review workflow
 
----
+Start the local services below and use the seeded demo account. These links open the app on your own machine.
+
+1. Open [Projects](http://localhost:5199/workspace/projects), filter by status and select a sample project.
+2. On the task board, assign a demo team member and move a task to the next column.
+3. Open a sample image or PDF in the review view and pin feedback to a specific detail. Check the [review queue](http://localhost:5199/workspace/reviews) for the file.
+4. Switch to Arabic. Check the sidebar position, open another page and reload to see the saved language preference.
+
+## Development setup
+
+The frontend lives in `frontend/` and the API in `backend/`. Use an isolated local database and synthetic data. Keep personal credentials and environment files out of version control.
 
 ## ⚡ Quick Start (5 Minutes)
 
