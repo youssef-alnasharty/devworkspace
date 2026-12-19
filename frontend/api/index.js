@@ -1,23 +1,14 @@
-import pg from 'pg';
+// The Vercel preview uses synthetic data only. The separate API in backend/
+// owns persistence. Keep this demonstration independent of database credentials.
+function relativeDay(offset) {
+  const date = new Date();
+  date.setUTCDate(date.getUTCDate() + offset);
+  date.setUTCHours(12, 0, 0, 0);
+  return date.toISOString();
+}
 
-const NEON_URL = process.env.DATABASE_URL || 'postgresql://neondb_owner:npg_IJB5rdY7VLUN@ep-super-brook-b5yiw42t-pooler.c-7.us-east-2.aws.neon.tech/neondb?sslmode=require';
-
-let pool = null;
-function getPool() {
-  if (!pool && NEON_URL) {
-    try {
-      pool = new pg.Pool({
-        connectionString: NEON_URL,
-        max: 3,
-        connectionTimeoutMillis: 5000,
-        ssl: { rejectUnauthorized: false }
-      });
-      pool.on('error', (err) => console.warn('Pool warning:', err.message));
-    } catch (e) {
-      console.warn('Failed to initialize pg pool:', e.message);
-    }
-  }
-  return pool;
+function minutesAgo(minutes) {
+  return new Date(Date.now() - minutes * 60000).toISOString();
 }
 
 // In-memory data store with full pre-seeded agency data
@@ -91,10 +82,12 @@ const state = {
       description: 'National launch campaign across digital and broadcast',
       portal_enabled: true,
       status: 'ACTIVE',
-      progress: 65,
+      progress: 50,
       tasks_count: 4,
+      summary: { total: 4, done: 2 },
+      updated_at: minutesAgo(12),
       open_reviews_count: 1,
-      due_at: '2026-11-15T00:00:00Z',
+      get due_at() { return relativeDay(9); },
       revision: 1
     },
     {
@@ -106,10 +99,12 @@ const state = {
       description: 'Full visual identity and guideline redesign for Autumn collection',
       portal_enabled: true,
       status: 'ACTIVE',
-      progress: 80,
+      progress: 67,
       tasks_count: 3,
+      summary: { total: 3, done: 2 },
+      updated_at: minutesAgo(55),
       open_reviews_count: 0,
-      due_at: '2026-11-05T00:00:00Z',
+      get due_at() { return relativeDay(5); },
       revision: 1
     },
     {
@@ -121,10 +116,12 @@ const state = {
       description: 'Interactive app preview and onboarding product tour',
       portal_enabled: true,
       status: 'ACTIVE',
-      progress: 30,
+      progress: 20,
       tasks_count: 5,
+      summary: { total: 5, done: 1 },
+      updated_at: minutesAgo(120),
       open_reviews_count: 1,
-      due_at: '2026-11-28T00:00:00Z',
+      get due_at() { return relativeDay(16); },
       revision: 1
     }
   ],
@@ -139,7 +136,7 @@ const state = {
       priority: 'HIGH',
       status: 'IN_PROGRESS',
       assignee_name: 'Demo Agency Owner',
-      due_at: '2026-11-08T00:00:00Z',
+      get due_at() { return relativeDay(2); },
       revision: 1,
       checklist: [
         { id: 'chk-1', label: 'Rough cut export', completed: true },
@@ -157,7 +154,8 @@ const state = {
       priority: 'MEDIUM',
       status: 'DONE',
       assignee_name: 'Yara Tarek',
-      due_at: '2026-11-02T00:00:00Z',
+      due_at: null,
+      get completed_at() { return relativeDay(-1); },
       revision: 1,
       checklist: [
         { id: 'chk-4', label: 'Headlines scale tested', completed: true },
@@ -174,7 +172,7 @@ const state = {
       priority: 'HIGH',
       status: 'TODO',
       assignee_name: 'Karim Nabil',
-      due_at: '2026-11-20T00:00:00Z',
+      get due_at() { return relativeDay(7); },
       revision: 1,
       checklist: []
     }
@@ -188,7 +186,7 @@ const state = {
       title: 'Master Edit Cut v3',
       deliverable_name: 'Campaign Main Video.mp4',
       status: 'OPEN',
-      decision_deadline: '2026-11-05T18:00:00Z',
+      get decision_deadline() { return relativeDay(4); },
       comments_count: 3,
       revision: 1
     },
@@ -200,7 +198,7 @@ const state = {
       title: 'Onboarding Screen Deck v2',
       deliverable_name: 'Onboarding Presentation.pdf',
       status: 'OPEN',
-      decision_deadline: '2026-11-12T18:00:00Z',
+      get decision_deadline() { return relativeDay(8); },
       comments_count: 1,
       revision: 1
     }
@@ -234,17 +232,21 @@ const state = {
   notifications: [
     {
       id: 'nt-1',
-      title: 'Welcome to Studio Velocity',
-      body: 'Your live agency workspace is active and connected to Neon PostgreSQL.',
+      title: 'Storyboard updated',
+      summary: 'Storyboard cut moved to In progress',
+      body: 'The Summer Campaign Film storyboard is in progress.',
       read: false,
-      created_at: new Date().toISOString()
+      get occurred_at() { return minutesAgo(12); },
+      get created_at() { return this.occurred_at; }
     },
     {
       id: 'nt-2',
       title: 'New Review Requested',
+      summary: 'Amr requested a review of Master Edit Cut v3',
       body: 'Amr Fouad requested approval for "Master Edit Cut v3".',
       read: false,
-      created_at: new Date(Date.now() - 3600000).toISOString()
+      get occurred_at() { return minutesAgo(60); },
+      get created_at() { return this.occurred_at; }
     }
   ],
   audit: [
@@ -273,7 +275,8 @@ const state = {
       target_type: 'review',
       actor_name: 'Amr Fouad',
       actor_email: 'amr@nilebev.com',
-      created_at: new Date(Date.now() - 3600000).toISOString()
+      get occurred_at() { return minutesAgo(60); },
+      get created_at() { return this.occurred_at; }
     }
   ],
   documents: [
@@ -461,6 +464,18 @@ export default async function handler(req, res) {
       });
     }
 
+    // Handle nested resources before the generic projects route.
+    const milestones = url.match(/\/projects\/([^/]+)\/milestones\/?$/);
+    if (method === 'GET' && milestones) {
+      const titles = { 'pr-1': 'Film delivery', 'pr-2': 'Brand review', 'pr-3': 'App launch' };
+      const items = state.projects.filter(p => p.id === milestones[1] && p.due_at)
+        .map(p => ({
+          id: 'ms-' + p.id, project_id: p.id, status: 'OPEN',
+          title: titles[p.id] || p.name, due_at: p.due_at
+        }));
+      return json(200, { items, count: items.length, nextCursor: null });
+    }
+
     // 12. Projects (/projects or /organizations/:id/projects)
     if (url.includes('/projects')) {
       if (method === 'POST') {
@@ -477,6 +492,8 @@ export default async function handler(req, res) {
           status: 'ACTIVE',
           progress: 0,
           tasks_count: 0,
+          summary: { total: 0, done: 0 },
+          updated_at: new Date().toISOString(),
           open_reviews_count: 0,
           due_at: body.due_at || null,
           revision: 1
@@ -511,6 +528,13 @@ export default async function handler(req, res) {
           revision: 1
         };
         state.tasks.unshift(newTask);
+        if (proj && proj.id === newTask.project_id) {
+          proj.tasks_count++;
+          proj.summary.total++;
+          if (newTask.status === 'DONE') proj.summary.done++;
+          proj.progress = Math.round(100 * proj.summary.done / proj.summary.total);
+          proj.updated_at = new Date().toISOString();
+        }
         return json(201, newTask, { 'etag': '"1"' });
       }
       return json(200, {
