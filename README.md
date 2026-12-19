@@ -1,89 +1,51 @@
-# DevWorkspace | Agency project dashboard
+# DevWorkspace
 
-DevWorkspace helps an agency track work from a client brief to a reviewed file. The React and TypeScript interface supports English and Arabic. A Node.js API stores project data in PostgreSQL.
+[**Open the live demo**](https://devworkspace-five.vercel.app/login) · [Product tour](https://devworkspace-five.vercel.app/) · [Dashboard source](frontend/src/pages/workspace/dashboard/page.jsx)
 
-## Try the review workflow
+A bilingual workspace for creative agencies. Track a client project from its next milestone to the files awaiting review, with Arabic and English layouts.
 
-Start the local services below and use the seeded demo account. These links open the app on your own machine.
+[![DevWorkspace dashboard with project progress, upcoming milestones, tasks and review activity](dashboard-preview.jpg)](https://devworkspace-five.vercel.app/login)
 
-1. Open [Projects](http://localhost:5199/workspace/projects), filter by status and select a sample project.
-2. On the task board, assign a demo team member and move a task to the next column.
-3. Open a sample image or PDF in the review view and pin feedback to a specific detail. Check the [review queue](http://localhost:5199/workspace/reviews) for the file.
-4. Switch to Arabic. Check the sidebar position, open another page and reload to see the saved language preference.
+## Explore the demo
 
-## Development setup
+1. Open the demo. If the sign-in screen appears, use **Quick Demo Account** and select **Auto-fill**, then **Sign in**.
+2. Compare milestones with assigned tasks and open a project from the dashboard.
+3. Filter the Projects list by client, switch between grid and list views, then open Review Center.
+4. Select **العربية** to see the right-to-left layout. Reload to check the saved preference.
 
-The frontend lives in `frontend/` and the API in `backend/`. Use an isolated local database and synthetic data. Keep personal credentials and environment files out of version control.
+The hosted preview uses [sample data](frontend/api/index.js) in memory. Changes can reset or be visible to other visitors. Use fictional data only. The separate development backend is documented below.
 
-## ⚡ Quick Start (5 Minutes)
+## Engineering notes
 
-### Prerequisites
-- **Node.js**: v20 or later (`node -v`)
-- **pnpm**: `npm install -g pnpm`
-- **Operating System**: Windows, macOS, or Linux
+- The React dashboard uses components for tasks, progress bars and review activity. Independent requests can fail separately so the rest of the dashboard stays usable.
+- [The shared shell](frontend/src/app/Doc.jsx) handles session checks, navigation and language controls. Some older pages still use HTML templates and page scripts.
+- The hosted API generates dates relative to today. The [API tests](demo.test.mjs) cover milestone scoping, task completion, activity and progress updates.
 
----
+## Local development
 
-### Step 1: Start the Backend Services
+Use Node.js 20 or newer and pnpm. See [setup notes](START_HERE.md) and [deployment settings](DEPLOYMENT.md) before configuring an isolated local environment. Keep credentials outside the repository.
 
-Open your terminal in the `backend` folder:
+From the repository root run `node --test demo.test.mjs` for the sample API tests. For the full development stack, start the local services and API in one terminal.
 
-```bash
+```sh
 cd backend
 pnpm install
 pnpm native:up
 pnpm dev
 ```
 
-- `pnpm native:up`: Starts the local native infrastructure (PostgreSQL on port 55432, Redis, and private S3 storage).
-- `pnpm dev`: Starts the API gateway and worker services on **https://localhost:8443** (and http://127.0.0.1:3001).
+Start the frontend in another terminal.
 
----
-
-### Step 2: Start the Frontend Application
-
-Open a second terminal in the `frontend` folder:
-
-```bash
+```sh
 cd frontend
-npm install
+npm ci
 npm run dev
 ```
 
-The Vite application will start on:
+Open [the local app](http://localhost:5199). Run `npm run build` in `frontend/` to check the production bundle.
 
-👉 **http://localhost:5199**
-
----
-
-## 🔑 Pre-Configured Demo Account
-
-You do not need to register a new account to test the system. A complete showcase account is pre-seeded with projects, tasks, deliverables, and documents:
-
-👉 **[http://localhost:5199/login?autofill=1](http://localhost:5199/login?autofill=1)**
-
-| Field | Value |
-|---|---|
-| **URL** | [http://localhost:5199/login](http://localhost:5199/login) |
-| **Email** | `demo@agency.com` |
-| **Password** | `Password123!` |
-| **Organization** | **Apex Digital Studio** |
-| **Role** | Agency Owner / Lead |
-
-*(You can also click the **Auto-fill** button on the sign-in card to instantly populate these credentials).*
-
----
-
-## 🌐 Full Arabic (RTL) / English Translation
-
-DevWorkspace includes an instant, bidirectional Arabic (RTL) / English translation system:
-- Click the floating **`[ 🌐 العربية / English ]`** button at the bottom corner of any page (or in the top toolbar).
-- Automatically flips layout direction to `dir="rtl"`, mirrors navigation sidebars, translates all statuses, menus, and forms into natural Arabic, while preserving all numbers and percentages as standard numerals (`68%`, `0%`, `3`).
-- Your selection is remembered across all 36 pages in `localStorage`.
-
----
-
-## 🗺️ Application Architecture & All 36 Pages
+<details>
+<summary>Workspace, project and client routes</summary>
 
 ### 1. Core Workspace (`./frontend/workspace`)
 - `/workspace/dashboard`: Executive KPI widgets, active projects, tasks, and activity feed.
@@ -124,49 +86,4 @@ DevWorkspace includes an instant, bidirectional Arabic (RTL) / English translati
 
 ---
 
-## 🧪 Running Verification Tests
-
-To verify all 39 browser integration test suites across every page:
-
-```bash
-cd frontend
-node scripts/dev/run-all-verifications.mjs
-```
-
-To test Arabic translation specifically:
-
-```bash
-node scripts/dev/verify-arabic-translation.mjs
-```
-
-To test production build:
-
-```bash
-npm run build
-```
-
----
-
-## 📁 Repository Directory Structure
-
-```
-.
-├── START_HERE.md                  # This file
-├── backend/                       # NestJS/Express modular monolith
-│   ├── apps/                      # API and Worker apps
-│   ├── packages/                  # Server, Database, Contracts, Config
-│   ├── infra/                     # Infrastructure definitions
-│   ├── scripts/                   # Native infra and dev scripts
-│   ├── docs/                      # Specification, Architecture, Security docs
-│   ├── .env.local                 # Local environment secrets & DB connection
-│   └── .local/                    # Phase environment configs, TLS certificates
-└── frontend/                      # React/TypeScript Vite application
-    ├── src/                       # Design system, components, auth, i18n
-    ├── workspace/                 # Workspace page HTML entry points
-    ├── project/                   # Project page HTML entry points
-    ├── portal/                    # Client Portal HTML entry points
-    ├── scripts/                   # Playwright verification suites & seeders
-    └── vite.config.js             # Vite clean-URL MPA & proxy configuration
-```
-
-Enjoy building with DevWorkspace!
+</details>
