@@ -58,7 +58,15 @@ function cleanUrls() {
 
 export default defineConfig({
   appType: 'mpa',
-  plugins: [react(), cleanUrls()],
+  plugins: [react(), cleanUrls(), process.env.DW_PREVIEW === '1' && {
+    name: 'portfolio-preview',
+    transformIndexHtml: {
+      order: 'pre',
+      handler(html) {
+        return html.replace(/src="\/src\/[^"]+\.jsx"/g, 'src="/src/preview.jsx"')
+      }
+    }
+  }],
   build: {
     rollupOptions: {
       input: {
