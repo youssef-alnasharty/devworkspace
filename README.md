@@ -33,3 +33,7 @@ Open [the preview](http://localhost:5200/login). The Vercel preview uses the sam
 ## Full application
 
 The [backend](backend/README.md) contains the separate NestJS API, Prisma/PostgreSQL data layer, worker and versioned review services. The original frontend build without DW_PREVIEW uses that application and requires its own infrastructure. See [deployment notes](DEPLOYMENT.md). Run migrations separately and provide distinct API and identity role URLs, a private mail key and an authentication secret. Never use preview roles for authorization.
+
+## Browser checks
+
+Build the portfolio preview first. With the backend development dependencies and Playwright Chromium installed, run `node preview.e2e.mjs` from the repository root. The test uses the built pages with private browser storage, uploads a synthetic image, requests changes as a client, approves the next version, reopens earlier feedback and checks routes in both languages. Set `CHROMIUM_PATH` for a custom browser executable.
