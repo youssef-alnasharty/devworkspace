@@ -26,11 +26,18 @@ export interface ProductResponse {
   headers?: Record<string, string>;
 }
 export function productConfig(env: NodeJS.ProcessEnv) {
-  const dbUrl = env.PRODUCT_API_URL || env.DATABASE_URL;
-  const identityUrl = env.PRODUCT_IDENTITY_URL || env.DATABASE_URL;
-  const mailKey = env.PRODUCT_MAIL_KEY || '0000000000000000000000000000000000000000000000000000000000000000';
-  const secret = env.BETTER_AUTH_SECRET || 'devworkspacesecretkey2026production!';
-
+  for (const key of ['POSTGRES_PASSWORD', 'DATABASE_URL', 'PRODUCT_WORKER_URL', 'PRODUCT_MIGRATION_URL']) {
+    if (env[key] !== undefined) throw new Error('Unexpected database setting in API environment');
+  }
+  const dbUrl = env.PRODUCT_API_URL;
+  const identityUrl = env.PRODUCT_IDENTITY_URL;
+  const mailKey = env.PRODUCT_MAIL_KEY;
+  const secret = env.BETTER_AUTH_SECRET;
+  for (const [value, role] of [[dbUrl, 'dw2_api'], [identityUrl, 'dw2_identity']] as const) {
+    const url = new URL(value ?? '');
+    if (!['postgresql:', 'postgres:'].includes(url.protocol) || url.username !== role)
+      throw new Error('Incorrect database role for product service');
+  }
   const shape = z.object({
     PRODUCT_API_URL: z.string().url(),
     PRODUCT_IDENTITY_URL: z.string().url(),

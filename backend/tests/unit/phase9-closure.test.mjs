@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createHash, randomUUID } from 'node:crypto';
 import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
-import { join, resolve } from 'node:path';
+import { join, resolve, dirname } from 'node:path';
 import {
   classifyUnreferencedObject,
   sanitizeObjectVersion,
@@ -98,7 +98,7 @@ test('recovery copy refuses an interrupted destination and a repeated successful
     );
     assert.deepEqual(await fileInventory(complete), expected);
   } finally {
-    assert.ok(fixture.startsWith(ownedRoot + '\\'));
+    assert.equal(dirname(fixture), ownedRoot);
     await rm(fixture, { recursive: true });
   }
 });

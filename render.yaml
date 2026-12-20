@@ -6,7 +6,7 @@ services:
     plan: free
     rootDir: backend
     buildCommand: corepack enable && pnpm install --frozen-lockfile && pnpm build
-    startCommand: node scripts/prod-start.mjs
+    startCommand: node apps/api/dist/main.js
     envVars:
       - key: NODE_VERSION
         value: 24.14.0
@@ -14,16 +14,21 @@ services:
         value: 10.18.1
       - key: NODE_ENV
         value: production
-      - key: PORT
+      - key: BIND_HOST
+        value: 0.0.0.0
+      - key: API_PORT
         value: 3001
       - key: EXPERIMENT_AUTH_ENABLED
         value: "false"
       - key: PRODUCT_ENABLED
         value: "true"
-      - key: DATABASE_URL
-        fromDatabase:
-          name: devworkspace-db
-          property: connectionString
+      # Provision restricted service roles after running migrations separately.
+      - key: PRODUCT_API_URL
+        sync: false
+      - key: PRODUCT_IDENTITY_URL
+        sync: false
+      - key: PRODUCT_MAIL_KEY
+        sync: false
       - key: REDIS_URL
         fromService:
           type: redis
