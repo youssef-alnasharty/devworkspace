@@ -4,7 +4,7 @@
  * - Persisted in localStorage ('devworkspace_lang')
  * - Strictly preserves all numbers (0-9) as standard numerals per user requirement
  * - Multi-layer translation: Exact phrases, regex patterns with dynamic parameters,
- *   date/relative time formatting, and substring tokenization
+ *   date/relative time formatting, and whole-label matching
  * - Continuous MutationObserver for dynamically loaded API content and dialogs
  */
 
@@ -450,7 +450,7 @@ class I18nManager {
     if (!trimmed) return text;
 
     // 1. Direct dictionary lookup (exact match)
-    if (PHRASE_DICTIONARY[trimmed]) {
+    if (Object.hasOwn(PHRASE_DICTIONARY, trimmed)) {
       return text.replace(trimmed, PHRASE_DICTIONARY[trimmed]);
     }
 
@@ -528,7 +528,7 @@ class I18nManager {
 
     // "in X days" / "X days ago"
     if (/in\s+(\d+)\s+days?/i.test(result)) {
-      result = result.replace(/in\s+(\d+)\s+days?/i, 'خلال $1 يوم');
+      result = result.replace(/in\s+(\d+)\s+days?/i, (_, days) => +days === 2 ? 'خلال يومين' : 'خلال ' + days + (+days >= 3 && +days <= 10 ? ' أيام' : ' يومًا'));
     }
     if (/(\d+)\s+days?\s+ago/i.test(result)) {
       result = result.replace(/(\d+)\s+days?\s+ago/i, 'منذ $1 أيام');
@@ -593,14 +593,6 @@ class I18nManager {
     result = result.replace(/\b(Mon|Tue|Wed|Thu|Fri|Sat|Sun)\b/g, (d) => DAYS_MAP[d] || d);
     result = result.replace(/\b(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\b/g, (m) => MONTHS_MAP[m] || m);
 
-    // 3. Substring replacement for compound sentences / cards:
-    // e.g. "Brand film · Nile Foods · 68%" -> "فيلم الهوية الإعلاني · نايل فودز · 68%"
-    for (const [englishPhrase, arabicPhrase] of Object.entries(PHRASE_DICTIONARY)) {
-      if (englishPhrase.length > 2 && result.includes(englishPhrase)) {
-        result = result.split(englishPhrase).join(arabicPhrase);
-      }
-    }
-
     return text.replace(trimmed, result);
   }
 
@@ -660,6 +652,8 @@ class I18nManager {
       }
 
       for (const textNode of nodes) {
+        const option = textNode.parentElement;
+        if (option?.tagName === 'OPTION' && !option.hasAttribute('value')) option.value = option.text;
         const original = textNode.nodeValue;
         if (!this.origTextMap.has(textNode)) {
           this.origTextMap.set(textNode, original);
@@ -766,6 +760,8 @@ class I18nManager {
           if (target && target.nodeType === Node.TEXT_NODE) {
             const parent = target.parentElement;
             if (!parent || parent.closest('#dw-lang-switcher') || parent.closest('.dw-lang-toggle')) continue;
+            const option = target.parentElement;
+            if (option?.tagName === 'OPTION' && !option.hasAttribute('value')) option.value = option.text;
             const original = target.nodeValue;
             if (!this.origTextMap.has(target)) {
               this.origTextMap.set(target, original);
@@ -783,7 +779,9 @@ class I18nManager {
             } else if (addedNode.nodeType === Node.TEXT_NODE) {
               const parent = addedNode.parentElement;
               if (!parent || parent.closest('#dw-lang-switcher') || parent.closest('.dw-lang-toggle')) continue;
-              const original = addedNode.nodeValue;
+              const option = addedNode.parentElement;
+            if (option?.tagName === 'OPTION' && !option.hasAttribute('value')) option.value = option.text;
+            const original = addedNode.nodeValue;
               if (!this.origTextMap.has(addedNode)) {
                 this.origTextMap.set(addedNode, original);
               }
@@ -831,6 +829,7 @@ class I18nManager {
 
   mountToolbarButton() {
     const target = document.querySelector('.util') || document.querySelector('.ph > .pr') || document.querySelector('.split .top');
+    if (target && document.getElementById('dw-lang-switcher')) document.getElementById('dw-lang-switcher').style.display = 'none';
     if (target && !target.querySelector('#toolbar-lang-btn')) {
       const btn = document.createElement('button');
       btn.id = 'toolbar-lang-btn';
