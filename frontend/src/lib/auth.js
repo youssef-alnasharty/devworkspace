@@ -147,7 +147,9 @@ class AuthService {
 
   async login(email, password) {
     const res = await api.post('/identity/login', { email, password });
+    clearCsrfToken();
     await this.init(true);
+    if (!this.user) throw new Error('Session unavailable. Check cookies and try again.');
     return {
       res,
       user: this.user,

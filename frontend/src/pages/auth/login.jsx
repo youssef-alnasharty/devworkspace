@@ -4,6 +4,20 @@ import './login.css'
 import { useBoxEnhance, AuthStage, busy } from './shared.jsx'
 import { auth } from '../../lib/auth.js'
 
+function destination(session, target) {
+  const staff = session.principals?.length > 0
+  const client = session.clientPrincipals?.length > 0
+  if (!staff && !client) return '/onboarding'
+  if (target) {
+    try {
+      const url = new URL(target, location.origin)
+      if (url.origin === location.origin && ((staff && /^\/(workspace|project)\//.test(url.pathname)) ||
+          (client && url.pathname.startsWith('/portal/')))) return url.pathname + url.search + url.hash
+    } catch { /* Use the user's home. */ }
+  }
+  return staff ? '/workspace/dashboard' : '/portal/portal-projects'
+}
+
 function LoginApp() {
   const boxRef = useRef(null)
   const errRef = useRef(null)
@@ -30,25 +44,12 @@ function LoginApp() {
       setNoticeMessage('Your session ended. Please sign in again.')
     }
 
-    if (params.get('autofill') === '1' || params.get('demo') === '1') {
-      const emailInput = document.getElementById('e')
-      const passwordInput = document.getElementById('p')
-      if (emailInput) emailInput.value = 'demo@agency.com'
-      if (passwordInput) passwordInput.value = 'Password123!'
-    }
-
     // If already authenticated, redirect to workspace or onboarding
     let active = true
     auth.init().then((session) => {
       if (!active || !session.authenticated) return
       const returnTo = params.get('returnTo')
-      if (session.principals && session.principals.length > 0) {
-        window.location.href = returnTo || '/workspace/dashboard'
-      } else if (session.clientPrincipals && session.clientPrincipals.length > 0) {
-        window.location.href = returnTo || '/portal/portal-projects'
-      } else {
-        window.location.href = '/onboarding'
-      }
+      window.location.replace(destination(session, returnTo))
     }).catch(() => {})
     return () => { active = false }
   }, [])
@@ -59,35 +60,15 @@ function LoginApp() {
 
     const form = e.currentTarget
     const email = form.querySelector('#e').value.trim()
-    const rawPassword = form.querySelector('#p').value
-    const password = rawPassword.trim()
+    const password = form.querySelector('#p').value
     const btn = btnRef.current
     const origText = btn.textContent
     btn.disabled = true
     btn.textContent = 'Signing in…'
 
     try {
-      let authRes = null
-      try {
-        authRes = await auth.login(email, password)
-      } catch (loginErr) {
-        if (rawPassword !== password) {
-          authRes = await auth.login(email, rawPassword)
-        } else {
-          throw loginErr
-        }
-      }
-      const { principals, clientPrincipals } = authRes
-      const params = new URLSearchParams(window.location.search)
-      const returnTo = params.get('returnTo')
-
-      if ((!principals || principals.length === 0) && (!clientPrincipals || clientPrincipals.length === 0)) {
-        window.location.href = '/onboarding'
-      } else if (!principals || principals.length === 0) {
-        window.location.href = returnTo || '/portal/portal-projects'
-      } else {
-        window.location.href = returnTo || '/workspace/dashboard'
-      }
+      const session = await auth.login(email, password)
+      window.location.replace(destination(session, new URLSearchParams(location.search).get('returnTo')))
     } catch (err) {
       btn.disabled = false
       btn.textContent = origText
@@ -108,37 +89,6 @@ function LoginApp() {
         )}
         <div className="msg err" role="alert" hidden={!showError} id="err" ref={errRef}>
           {errorMessage}
-        </div>
-        <div style={{
-          marginBottom: '16px',
-          padding: '10px 14px',
-          background: 'rgba(190, 242, 100, 0.14)',
-          border: '1px solid rgba(163, 230, 53, 0.4)',
-          borderRadius: '8px',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          gap: '8px'
-        }}>
-          <div>
-            <div style={{ fontSize: '13px', fontWeight: 600, color: '#1a2e05' }}>Quick Demo Account</div>
-            <div style={{ fontSize: '12px', color: '#4d7c0f' }}>demo@agency.com</div>
-          </div>
-          <button
-            id="demo-autofill-btn"
-            type="button"
-            className="btn sm lime"
-            style={{ padding: '6px 12px', fontSize: '12px', fontWeight: 600, cursor: 'pointer' }}
-            onClick={() => {
-              const eInp = document.getElementById('e')
-              const pInp = document.getElementById('p')
-              if (eInp) eInp.value = 'demo@agency.com'
-              if (pInp) pInp.value = 'Password123!'
-              setShowError(false)
-            }}
-          >
-            Auto-fill
-          </button>
         </div>
         <form onSubmit={handleSubmit}>
           <div className="fld"><label htmlFor="e">Email</label><input id="e" type="email" autoComplete="email" required /></div>

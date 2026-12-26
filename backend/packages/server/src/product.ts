@@ -75,7 +75,7 @@ export class ProductApplication {
   readonly origin: string;
   readonly config;
   readonly notifications;
-  constructor(env: NodeJS.ProcessEnv = process.env) {
+  constructor(env: NodeJS.ProcessEnv = process.env, storage?: PrivateStorage) {
     this.config = productConfig(env);
     this.origin = applicationOrigin(env);
     this.identity = createProductIdentity(
@@ -89,16 +89,18 @@ export class ProductApplication {
       this.config.PRODUCT_MAIL_KEY,
       this.origin,
     );
-    this.files =
-      env.FILE_STORAGE_ACCESS_KEY && env.FILE_STORAGE_SECRET_KEY
+    this.files = storage
+      ? new Files(this.organizations, storage)
+      : env.FILE_STORAGE_ACCESS_KEY && env.FILE_STORAGE_SECRET_KEY
         ? new Files(
             this.organizations,
             new PrivateStorage(env.FILE_STORAGE_ACCESS_KEY, env.FILE_STORAGE_SECRET_KEY),
           )
         : null;
-    this.media = this.files
-      ? new Media(this.organizations, this.files.storage, this.config.PRODUCT_IDENTITY_URL)
-      : null;
+    this.media =
+      this.files && !storage
+        ? new Media(this.organizations, this.files.storage, this.config.PRODUCT_IDENTITY_URL)
+        : null;
     this.notifications = new Notifications(new Reviews(this.organizations, this.files));
   }
   async close() {
