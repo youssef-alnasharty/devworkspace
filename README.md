@@ -37,3 +37,19 @@ The [backend](backend/README.md) contains the separate NestJS API, Prisma/Postgr
 ## Browser checks
 
 Build the portfolio preview first. With the backend development dependencies and Playwright Chromium installed, run `node preview.e2e.mjs` from the repository root. The test uses the built pages with private browser storage, uploads a synthetic image, requests changes as a client, approves the next version, reopens earlier feedback and checks routes in both languages. Set `CHROMIUM_PATH` for a custom browser executable.
+
+### Review checks
+
+In the local preview, add a **Team only** note, switch to the client and check that its text and pin are absent. Use **Compare versions** to inspect an earlier revision beside the selected one. Only the latest open version accepts pins or decisions. Approving from one tab and submitting from a stale tab should offer **Reload latest**. The demo simulates visibility within one browser profile. Use fictional data only.
+
+For the full application, run the following from the repository root using Node 24.14.0 and pnpm 10.18.1.
+
+```sh
+pnpm --dir backend install --frozen-lockfile
+pnpm --dir backend build
+pnpm --dir backend check
+npm ci --prefix tools/feedback-check
+npm test --prefix tools/feedback-check
+```
+
+The SQL checks use a disposable PGlite database and synthetic records. They verify query counts and portal filtering independent of external services. Live session, RLS, storage and network behavior require the separate Phase 5 environment. The review workflow runs on pull requests or manual dispatch and has no deployment step.

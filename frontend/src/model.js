@@ -81,16 +81,14 @@ export function seed() {
     clients,
     tasks,
     reviews,
-    docs: projects
-      .slice(0, 2)
-      .map((p, i) => ({
-        id: id(),
-        project: p.id,
-        name: i ? "Campaign Media Plan" : "Brand Guidelines 2026",
-        text: i
-          ? "Launch channels and delivery dates."
-          : "Use the approved campaign artwork and brand colors.",
-      })),
+    docs: projects.slice(0, 2).map((p, i) => ({
+      id: id(),
+      project: p.id,
+      name: i ? "Campaign Media Plan" : "Brand Guidelines 2026",
+      text: i
+        ? "Launch channels and delivery dates."
+        : "Use the approved campaign artwork and brand colors.",
+    })),
     events: [
       {
         id: id(),
@@ -115,6 +113,13 @@ export function stats(db, project) {
       (r) => r.project === project && r.versions.at(-1).status === "open",
     ).length,
   };
+}
+// Older preview notes were shared. Unknown visibility fails closed in the portal.
+export function visibleNotes(version, portal) {
+  return version.notes.filter(
+    (note) =>
+      !portal || note.visibility === undefined || note.visibility === "shared",
+  );
 }
 export function apply(source, action, input = {}, client = null) {
   const d = structuredClone(source);
@@ -190,6 +195,8 @@ export function apply(source, action, input = {}, client = null) {
     }
     case "status":
       require(p && ["planned", "active", "done"].includes(input.status));
+      if (input.status === "done" && stats(d, p.id).open)
+        throw Error("pending");
       p.status = input.status;
       break;
     case "milestone":
@@ -245,7 +252,12 @@ export function apply(source, action, input = {}, client = null) {
       }
       break;
     case "review": {
-      require(p && input.file && (!input.review || r?.project === p.id));
+      require(
+        p &&
+          p.status !== "done" &&
+          input.file &&
+          (!input.review || r?.project === p.id),
+      );
       const item = r || {
         id: id(),
         project: p.id,
@@ -272,7 +284,7 @@ export function apply(source, action, input = {}, client = null) {
     case "pin":
     case "approved":
     case "changes": {
-      require(r && p && r.project === p.id);
+      require(r && p && p.status !== "done" && r.project === p.id);
       const v = r.versions.at(-1);
       require(v.id === input.version && v.status === "open");
       if (action === "pin") {
@@ -281,7 +293,12 @@ export function apply(source, action, input = {}, client = null) {
             (n) => Number.isFinite(n) && n >= 0 && n <= 1,
           ),
         );
+        const visibility = input.visibility ?? "shared";
+        require(
+          visibility === "shared" || (!client && visibility === "internal"),
+        );
         v.notes.push({
+          visibility,
           x: input.x,
           y: input.y,
           text: title(input.name),
