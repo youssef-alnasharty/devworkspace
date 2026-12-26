@@ -45,3 +45,16 @@ Account creation, invitation acceptance, permissions, feedback and approvals use
 ## Hosting the full application
 
 The existing Render blueprint and legacy seed and startup scripts are experimental. Do not run the local launcher or its fixture seeder in production. A hosted installation needs a separate migration step, restricted runtime roles, managed secrets, private versioned storage, processing and delivery workers, and a same-origin gateway for the authenticated API. Setting BACKEND_URL alone does not change the Vercel preview. Keep the public demo separate until these services are configured and verified.
+
+## Invitation-only review service
+
+Use a separate disposable Docker web service with the repository root as context and `Reviewer.Dockerfile`. Do not apply the legacy render.yaml. Leave Vercel unchanged. Use one instance, no volume and no production credentials. Only the gateway port (default 10000) should receive traffic, behind an HTTPS terminator preserving the original Host. Configure the readiness path as `/healthz`.
+
+- Set REVIEW_ORIGIN to the exact external HTTPS origin without a trailing slash, or use the service-provided RENDER_EXTERNAL_URL.
+- Set STUDIO_CODE and CLIENT_CODE as separate private environment secrets. Generate each independently with `openssl rand -hex 24`. Do not paste them into commits, logs, URLs or screenshots.
+- Open the service root with the studio code. Leave an internal note and a shared note. In a separate browser profile, enter the client code, check the shared note and approve. Reload the studio page. Access through the gateway expires after an hour. Use separate profiles because both roles use the same cookie names.
+- One service hosts one shared exercise. Use fictional notes only. Recreate the container with fresh codes between reviewers. Replacing the container discards the database. Remove the service to shut it down.
+
+The gateway exposes the two review screens only. Navigation to other app screens, uploads, registration, email and other workspace operations are outside this exercise. The image is a bundled read-only sample. The local certificate is internal. Never publish the development server, API or PostgreSQL ports.
+
+For local verification use the signed-in demo prerequisites and run `node scripts/demo-run.mjs --test --reviewer` from backend with port 9443 free. This tests the gateway over local TLS. Verify the deployed HTTPS edge separately before sharing.

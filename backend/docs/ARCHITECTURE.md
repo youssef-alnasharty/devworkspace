@@ -346,3 +346,9 @@ Per-thread queries held the existing organization lock for a growing number of r
 ## D26 — Local authenticated review demonstration
 
 The local launcher uses the product API with separate sessions and a dedicated PostgreSQL cluster. A storage dependency supplied only at process construction serves an immutable bundled image. Production startup keeps the existing private storage path. A shared client-side role toggle cannot test session isolation. Full storage processing adds infrastructure outside this review exercise. The demo therefore tests FR10 with real permissions and persistence while excluding external delivery and uploads. The local browser test exercises the scoped preview, feedback, selected approver, competing decision and exact-version record.
+
+### Invitation-only portfolio review
+
+The disposable review container uses a dedicated origin and two operator-issued codes. Each code selects one generated identity for a normal CSRF-protected login. The browser receives session cookies and opens its assigned review directly. The gateway checks host and mutation origin before translating requests to the private loopback origin. It serves built review pages and limits writes to feedback, decisions and logout. NestJS and PostgreSQL retain principal, visibility and version checks.
+
+This avoids publishing shared login passwords or connecting the portfolio to a production tenant. One deployment represents one shared exercise. A new container and new codes reset the exercise. This is unsuitable for durable records, public self-service or uploads. The reviewer browser test verifies admission, role separation, version binding and stale writes.
