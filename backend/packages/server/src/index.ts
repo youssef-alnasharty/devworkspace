@@ -1,3 +1,4 @@
+import { applicationOrigin } from './origin.js';
 import { z } from 'zod';
 const common = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
@@ -16,6 +17,7 @@ export function loadFoundationConfig(env: NodeJS.ProcessEnv = process.env) {
         parsed.error.issues.map((i) => i.path.join('.')).join(', '),
     );
   const value = parsed.data;
+  value.APP_ORIGIN = applicationOrigin(value);
   if (
     value.EXPERIMENT_AUTH_ENABLED === 'true' &&
     (!value.DATABASE_URL?.startsWith('postgresql://') || !value.BETTER_AUTH_SECRET)

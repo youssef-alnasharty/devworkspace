@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import { createRoot } from "react-dom/client";
-import { stats, date } from "./model.js";
+import { stats, date, visibleNotes } from "./model.js";
 import { transact } from "./store.js";
 import "./style.css";
 const ar = localStorage.getItem("devworkspace_lang") === "ar";
@@ -229,6 +229,8 @@ function Pricing() {
 function App({ initial }) {
   const [d, set] = useState(initial),
     [notice, say] = useState(""),
+    [stale, setStale] = useState(false),
+    [compareId, compare] = useState(""),
     [menu, show] = useState(false),
     [filters, filter] = useState({}),
     [point, pin] = useState(null);
@@ -306,16 +308,21 @@ function App({ initial }) {
       say(T("Saved", "تم الحفظ"));
       return true;
     } catch (e) {
+      if (e.message === "stale") {
+        setStale(true);
+        say("");
+        return false;
+      }
       say(
         e.message === "file"
           ? T(
               "Choose a valid PNG, JPEG or WebP up to 5 MB",
               "اختر صورة سليمة لا تتجاوز 5 ميجابايت",
             )
-          : e.message === "stale"
+          : e.message === "pending"
             ? T(
-                "Workspace changed. Reload before saving.",
-                "تغيّرت البيانات. أعد تحميل الصفحة قبل الحفظ.",
+                "Finish pending reviews before completing the project.",
+                "أنهِ المراجعات المعلّقة قبل إكمال المشروع.",
               )
             : T(
                 "Could not save. Check the fields and browser storage.",
@@ -518,6 +525,7 @@ function App({ initial }) {
     matches({ ...x, status: x.versions.at(-1).status }),
   );
   function upload(r) {
+    if (p.status === "done" || stale) return null;
     return (
       <details>
         <summary>
@@ -559,8 +567,78 @@ function App({ initial }) {
       ? find(r.versions, params.get("version"))
       : latest;
     if (!v) return missing;
-    const live = v.id === latest.id && v.status === "open";
+    const live =
+      !stale &&
+      p.status !== "done" &&
+      v.id === latest.id &&
+      v.status === "open";
+    const earlier = r.versions.filter((u) => u.number < v.number);
+    const previous = find(earlier, compareId);
     const extra = { project: p.id, review: r.id, version: v.id };
+    function renderVersion(v, editable, caption) {
+      const notes = visibleNotes(v, portal);
+      return (
+        <div key={v.id} className="revision">
+          {caption && (
+            <h3>
+              {caption} · v{v.number}
+            </h3>
+          )}
+          <div
+            className="proof"
+            data-editable={editable}
+            dir="ltr"
+            onClick={(e) => {
+              if (editable) {
+                const b = e.currentTarget.getBoundingClientRect();
+                pin({
+                  x: (e.clientX - b.left) / b.width,
+                  y: (e.clientY - b.top) / b.height,
+                });
+              }
+            }}
+          >
+            {v.sample ? (
+              <div
+                className="art"
+                style={{ filter: "hue-rotate(" + v.number * 35 + "deg)" }}
+              >
+                {r.name}
+                <br />0{v.number}
+              </div>
+            ) : (
+              <img src={v.file} alt={r.name + " · v" + v.number} />
+            )}
+            {[...notes, ...(editable && point ? [point] : [])].map((n, i) => (
+              <i
+                key={i}
+                style={{ left: n.x * 100 + "%", top: n.y * 100 + "%" }}
+              >
+                {i + 1}
+              </i>
+            ))}
+          </div>
+          {notes.map((n, i) => (
+            <p key={i}>
+              {i + 1} · {n.client ? labels.client : labels.team}
+              {n.visibility === "internal" && (
+                <strong> · {T("Team only", "للفريق فقط")}</strong>
+              )}{" "}
+              — <bdi>{n.text}</bdi>
+            </p>
+          ))}
+          {v.decided && (
+            <section>
+              {labels[v.status]} · {find(d.clients, v.client)?.name} ·{" "}
+              {new Date(v.decided).toLocaleString(T("en-GB", "ar-EG"), {
+                timeZone: d.zone,
+              })}
+              <p>{v.reason}</p>
+            </section>
+          )}
+        </div>
+      );
+    }
     return (
       <>
         <h2>
@@ -579,49 +657,51 @@ function App({ initial }) {
         <p>
           {labels[v.status]} · {due} {time(v.due)}
         </p>
-        <div
-          className="proof"
-          dir="ltr"
-          onClick={(e) => {
-            if (live) {
-              const b = e.currentTarget.getBoundingClientRect();
-              pin({
-                x: (e.clientX - b.left) / b.width,
-                y: (e.clientY - b.top) / b.height,
-              });
-            }
-          }}
-        >
-          {v.sample ? (
-            <div
-              className="art"
-              style={{ filter: "hue-rotate(" + v.number * 35 + "deg)" }}
-            >
-              {r.name}
-              <br />0{v.number}
-            </div>
-          ) : (
-            <img src={v.file} alt={r.name} />
-          )}
-          {[...v.notes, ...(point ? [point] : [])].map((n, i) => (
-            <i key={i} style={{ left: n.x * 100 + "%", top: n.y * 100 + "%" }}>
-              {i + 1}
-            </i>
-          ))}
-        </div>
-        {v.notes.map((n, i) => (
-          <p key={i}>
-            {i + 1} · {n.client ? labels.client : labels.team} —{" "}
-            <bdi>{n.text}</bdi>
+        {p.status === "done" && (
+          <p>
+            {T("Completed project · Read only", "المشروع مكتمل · للقراءة فقط")}
           </p>
-        ))}
-        {v.decided && (
-          <section>
-            {labels[v.status]} · {find(d.clients, v.client)?.name} ·{" "}
-            {new Date(v.decided).toLocaleString(T("en-GB", "ar-EG"))}
-            <p>{v.reason}</p>
-          </section>
         )}
+        {earlier.length > 0 && (
+          <div className="row">
+            <button
+              aria-pressed={!!previous}
+              onClick={() => compare(previous ? "" : earlier.at(-1).id)}
+            >
+              {previous
+                ? T("Close comparison", "إغلاق المقارنة")
+                : T("Compare versions", "مقارنة النسخ")}
+            </button>
+            {previous && (
+              <label>
+                {T("Compare with", "قارن مع")}
+                <select
+                  value={previous.id}
+                  onChange={(e) => compare(e.target.value)}
+                >
+                  {earlier.map((u) => (
+                    <option key={u.id} value={u.id}>
+                      v{u.number}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
+          </div>
+        )}
+        <div className={previous ? "comparison" : ""}>
+          {previous &&
+            renderVersion(
+              previous,
+              false,
+              T("Earlier · Read only", "نسخة سابقة · للقراءة فقط"),
+            )}
+          {renderVersion(
+            v,
+            live,
+            previous ? T("Selected", "النسخة المختارة") : "",
+          )}
+        </div>
         {live && (
           <>
             <p>
@@ -637,6 +717,19 @@ function App({ initial }) {
               button={T("Add note", "إضافة ملاحظة")}
             >
               {field("name", labels.pin)}
+              {!portal && (
+                <label>
+                  {T("Visible to", "مَن يرى الملاحظة؟")}
+                  <select name="visibility" defaultValue="shared">
+                    <option value="shared">
+                      {T("Team and client", "الفريق والعميل")}
+                    </option>
+                    <option value="internal">
+                      {T("Team only", "الفريق فقط")}
+                    </option>
+                  </select>
+                </label>
+              )}
             </Form>
           </>
         )}
@@ -690,7 +783,11 @@ function App({ initial }) {
         {portal && (
           <a
             className="btn"
-            href={projectURL(p.id, "review", "&review=" + r.id)}
+            href={projectURL(
+              p.id,
+              "review",
+              "&review=" + r.id + "&version=" + v.id,
+            )}
           >
             {T("Return to team", "العودة للفريق")}
           </a>
@@ -1255,6 +1352,17 @@ function App({ initial }) {
               ))}
             </select>
           </label>
+        )}
+        {stale && (
+          <div role="alert" className="notice conflict">
+            {T(
+              "This workspace changed in another tab. Your action was not saved.",
+              "اتغيّرت البيانات في تبويب آخر. لم يُحفظ التعديل.",
+            )}
+            <button onClick={() => location.reload()}>
+              {T("Reload latest", "تحميل آخر تحديث")}
+            </button>
+          </div>
         )}
         {notice && (
           <button className="notice" role="status" onClick={() => say("")}>

@@ -21,7 +21,7 @@ async function main() {
     try {
       console.log('Step 1: Applying database migrations...');
       await runStep('npx', ['prisma', 'migrate', 'deploy'], {
-        cwd: resolve(process.cwd(), 'packages/database/prisma/product')
+        cwd: resolve(process.cwd(), 'packages/database/prisma/product'),
       }).catch((e) => {
         console.warn('Prisma migrate warning (continuing):', e.message);
       });
@@ -55,7 +55,9 @@ async function main() {
 
   const cleanup = () => {
     for (const c of children) {
-      try { c.kill(); } catch (_) {}
+      try {
+        c.kill();
+      } catch (_) {}
     }
     process.exit(0);
   };

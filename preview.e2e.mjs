@@ -5,7 +5,8 @@ const { chromium } = createRequire(
 import { readdirSync } from "node:fs";
 import assert from "node:assert/strict";
 const b = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH });
-const t = await b.newPage();
+const context = await b.newContext();
+const t = await context.newPage();
 t.setDefaultTimeout(3500);
 const errors = [];
 t.on("pageerror", (e) => {
@@ -14,7 +15,7 @@ t.on("pageerror", (e) => {
 });
 t.on("dialog", (d) => d.accept());
 const root = "frontend/dist/";
-await t.route("**/*", async (r) => {
+async function serve(r) {
   let path = new URL(r.request().url()).pathname;
   if (path === "/") path = "/index";
   try {
@@ -24,7 +25,8 @@ await t.route("**/*", async (r) => {
   } catch {
     await r.abort();
   }
-});
+}
+await t.route("**/*", serve);
 async function ready() {
   await t.locator("main").waitFor();
   await t.waitForTimeout(40);
@@ -80,7 +82,13 @@ try {
   }
   await upload(true);
   await click("Summer illustration · v1");
+  await t.locator("[name=visibility]").selectOption("internal");
+  await fill("name", "Internal proof note");
+  await click("Add note");
+  assert((await body()).includes("Internal proof note"));
   await click("View as client");
+  assert(!(await body()).includes("Internal proof note"));
+  assert.equal(await t.locator(".proof i").count(), 0);
   await t.locator(".proof").click({ position: { x: 62, y: 85 } });
   await fill("name", "Make this larger");
   await click("Add note");
@@ -88,14 +96,54 @@ try {
   await click("Return to team");
   await upload(false);
   await click("View as client");
+  await click("Compare versions");
+  assert.equal(await t.locator(".comparison .proof").count(), 2);
+  assert((await body()).includes("Make this larger"));
+  assert(!(await body()).includes("Internal proof note"));
+  await t.locator(".comparison .proof").first().click();
+  assert.equal(await t.locator(".comparison i").count(), 1);
+  for (const width of [320, 768, 1440]) {
+    await t.setViewportSize({ width, height: 900 });
+    assert(
+      await t.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth,
+      ),
+    );
+  }
+  const other = await t.context().newPage();
+  await other.route("**/*", serve);
+  await other.goto(t.url());
+  await other
+    .getByText("Approve version 2", { exact: true })
+    .waitFor({ timeout: 4000 });
   await click("Approve version 2");
+  await other.locator("[name=name]").last().fill("Stale change");
+  await other.getByText("Request changes", { exact: true }).click();
+  await other.getByRole("alert").waitFor({ timeout: 4000 });
+  assert.equal(
+    await other.getByText("Request changes", { exact: true }).count(),
+    0,
+  );
+  await other.getByText("Reload latest").click();
+  await other
+    .getByText("v2 · Approved", { exact: true })
+    .waitFor({ timeout: 4000 });
+  await other.close();
+  await click("العربية");
+  await click("مقارنة النسخ");
+  assert.equal(await t.locator(".comparison .proof").count(), 2);
+  assert(!(await body()).includes("Internal proof note"));
+  await click("English");
   await t.reload();
   await ready();
   console.log("decision", (await body()).slice(-240));
   assert((await body()).includes("Approved"));
   await click("v1 · Changes requested");
   assert((await body()).includes("Make this larger"));
-  console.log("workflow passed");
+  await click("Return to team");
+  assert((await body()).includes("Internal proof note"));
+  assert((await body()).includes("Summer illustration · v1"));
+  console.log("workflow, comparison, internal notes and tab conflict passed");
   await go("/workspace/projects");
   await t.locator("input[type=search]").fill("no-such-project");
   assert.equal(await t.locator(".panel").count(), 0);

@@ -1,3 +1,4 @@
+import { feedbackPage } from './feedback-page.js';
 import { randomUUID } from 'node:crypto';
 import { reviewSchemas, reviewQuery, uuid, schemas } from '@devworkspace/contracts';
 import type { SqlTransaction } from '@devworkspace/database';
@@ -153,7 +154,7 @@ export class Reviews {
       const where =
         `FROM public.review_cycle r JOIN public.project p ON p.organization_id=r.organization_id AND p.id=r.project_id WHERE r.organization_id=$1 AND $3::text IS NOT NULL AND ${visibility} AND ($4::uuid IS NULL OR p.id=$4) AND ($5::text IS NULL OR r.status=$5) AND ($6::timestamptz IS NULL OR r.due_at<=$6) AND ($7::uuid IS NULL OR r.version_id=$7)` +
         (client
-          ? " AND EXISTS(SELECT 1 FROM public.version_share s WHERE s.organization_id=r.organization_id AND s.version_id=r.version_id AND s.status='ACTIVE')"
+          ? " AND EXISTS(SELECT 1 FROM public.version_share s JOIN public.deliverable d ON d.organization_id=s.organization_id AND d.project_id=s.project_id AND d.id=r.deliverable_id WHERE s.organization_id=r.organization_id AND s.project_id=r.project_id AND s.version_id=r.version_id AND s.status='ACTIVE' AND d.status='ACTIVE')"
           : '');
       const args = [
         org,
@@ -213,9 +214,9 @@ export class Reviews {
       child = m[5],
       tail = m[6];
     const access = await this.access(tx, org, project, actor);
+    const projectWritable = ['PLANNED', 'ACTIVE'].includes(access.p.status);
     const writable = () => {
-      if (!['PLANNED', 'ACTIVE'].includes(access.p.status))
-        this.core.conflict('Reopen the project before changing content');
+      if (!projectWritable) this.core.conflict('Reopen the project before changing content');
     };
     const manager = () => {
       if (client || !access.manager) this.core.denied();
@@ -396,12 +397,9 @@ export class Reviews {
         source: a ? select(a, 'width height pages') : null,
         decision,
         manager: access.manager,
-        canFeedback:
-          access.role !== 'VIEWER' &&
-          c.status === 'OPEN' &&
-          ['PLANNED', 'ACTIVE'].includes(access.p.status),
-        canResolve: !client && access.role !== 'VIEWER',
-        canDecide: eligible && c.status === 'OPEN',
+        canFeedback: access.role !== 'VIEWER' && c.status === 'OPEN' && projectWritable,
+        canResolve: projectWritable && !client && access.role !== 'VIEWER',
+        canDecide: projectWritable && eligible && c.status === 'OPEN',
         ...(!client
           ? {
               participants: roster,
@@ -481,8 +479,6 @@ export class Reviews {
       );
     }
     if (action !== 'feedback') this.core.missing();
-    const feedbackFields =
-      'id cycle_id version_id actor_id principal_id capacity visibility body annotation digest source_width source_height created_at';
     const thread = child
       ? await this.core.row(tx, 'feedback_thread', org, uuid.parse(child), project)
       : undefined;
@@ -490,44 +486,16 @@ export class Reviews {
       this.core.missing();
     if (method === 'GET' && !tail) {
       const q = reviewQuery.parse(Object.fromEntries(params));
-      const r = await tx.query<Row>(
-        "SELECT * FROM public.feedback_thread WHERE organization_id=$1 AND project_id=$2 AND cycle_id=$3 AND ($4::boolean=false OR visibility='CLIENT') AND ($5::uuid IS NULL OR id=$5) ORDER BY id LIMIT $6 OFFSET $7",
-        [org, project, c.id, client, thread?.id ?? null, q.limit, (q.page - 1) * q.limit],
+      const items = await feedbackPage(
+        tx,
+        org,
+        project,
+        c.id,
+        client,
+        thread?.id ?? null,
+        q.page,
+        q.limit,
       );
-      const items = [];
-      for (const f of r.rows) {
-        const replies = (
-          await tx.query(
-            'SELECT id,actor_id,principal_id,capacity,body,created_at FROM public.feedback_reply WHERE organization_id=$1 AND project_id=$2 AND thread_id=$3 ORDER BY created_at,id',
-            [org, project, f.id],
-          )
-        ).rows;
-        const resolution =
-          (
-            await tx.query(
-              'SELECT state FROM public.feedback_resolution WHERE organization_id=$1 AND project_id=$2 AND thread_id=$3 ORDER BY created_at DESC,id DESC LIMIT 1',
-              [org, project, f.id],
-            )
-          ).rows[0]?.state ?? 'REOPENED';
-        const internal = client
-          ? {}
-          : {
-              task_id:
-                (
-                  await tx.query(
-                    'SELECT id FROM public.task WHERE organization_id=$1 AND project_id=$2 AND source_feedback_thread_id=$3',
-                    [org, project, f.id],
-                  )
-                ).rows[0]?.id ?? null,
-              resolution_history: (
-                await tx.query(
-                  'SELECT id,state,note,actor_id,created_at FROM public.feedback_resolution WHERE organization_id=$1 AND project_id=$2 AND thread_id=$3 ORDER BY created_at,id',
-                  [org, project, f.id],
-                )
-              ).rows,
-            };
-        items.push({ ...select(f, feedbackFields), replies, resolution, ...internal });
-      }
       return ok({ items, page: q.page, limit: q.limit });
     }
     if (method !== 'POST') this.core.missing();
