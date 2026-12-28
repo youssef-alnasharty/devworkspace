@@ -8,6 +8,35 @@ var esc = H && H.esc ? H.esc : function(s) {
   });
 };
 
+var imageRequest = 0;
+var previewObject = null;
+function clearPreview() {
+  imageRequest++;
+  if (previewObject) URL.revokeObjectURL(previewObject);
+  previewObject = null;
+}
+window.addEventListener('pagehide', clearPreview);
+async function showPreview(img, path) {
+  if (img.dataset.path === path && previewObject) return;
+  clearPreview();
+  var request = imageRequest;
+  img.removeAttribute('src');
+  try {
+    var response = await fetch(path, { credentials: 'same-origin', cache: 'no-store',
+      headers: { 'X-Organization-Principal': auth.getActivePrincipalId() } });
+    if (!response.ok) throw Error('Preview unavailable');
+    var blob = await response.blob();
+    if (request !== imageRequest) return;
+    previewObject = URL.createObjectURL(blob);
+    img.src = previewObject;
+    img.dataset.path = path;
+    img.style.display = 'block';
+  } catch (_) {
+    if (request !== imageRequest) return;
+    $('pvw').hidden = true;
+    $('np').hidden = false;
+  }
+}
 var activeOrgId = null;
 var activeProjectId = null;
 var activeReviewId = null;
@@ -118,11 +147,10 @@ function render() {
     if (pvw) pvw.hidden = false;
     if (np) np.hidden = true;
     if (pvimg) {
-      pvimg.src = '/api/v1/organizations/' + activeOrgId + '/projects/' + activeProjectId + '/reviews/' + activeReviewId + '/preview/1';
-      pvimg.style.display = 'block';
+      showPreview(pvimg, '/api/v1/organizations/' + activeOrgId + '/projects/' + activeProjectId + '/reviews/' + activeReviewId + '/preview/1');
     }
   } else {
-    // If no previews, show placeholder/empty
+    clearPreview();
     if (pvw) pvw.hidden = true;
     if (np) np.hidden = false;
   }
@@ -160,6 +188,7 @@ function render() {
     }
   }
 
+  $('noteVisibility').disabled = !currentReview.canFeedback;
   // 6. Comments List
   var cm = $('cm');
   if (cm) {
@@ -173,7 +202,7 @@ function render() {
         var isResolved = t.resolution === 'RESOLVED';
         var hasTask = !!t.task_id;
 
-        var statusTags = '';
+        var statusTags = t.visibility === 'INTERNAL' ? ' <span class="st">Team only</span>' : '';
         if (isResolved) statusTags += ' <span class="st ok">Resolved</span>';
         if (hasTask) statusTags += ' <span class="st">Task created</span>';
 
@@ -370,7 +399,12 @@ async function loadData() {
   try {
     var gRes = await api.get('/organizations/' + activeOrgId + '/projects/' + activeProjectId + '/grants');
     var grants = Array.isArray(gRes) ? gRes : (gRes.items || []);
-    var approverGrants = grants.filter(function(g) { return g.role === 'APPROVER' && g.status === 'ACTIVE'; });
+    var roster = currentReview.participants || [];
+    var approverGrants = grants.filter(function(g) {
+      return g.role === 'APPROVER' && g.status === 'ACTIVE' && roster.some(function(r) {
+        return r.contact_id === g.contact_id && r.grant_id === g.id;
+      });
+    });
 
     var contactsRes = await api.get('/organizations/' + activeOrgId + '/clients/' + currentProject.client_id + '/contacts');
     var contacts = Array.isArray(contactsRes) ? contactsRes : (contactsRes.items || []);
@@ -479,7 +513,7 @@ async function init() {
           {
             version_id: currentReview.version_id,
             digest: currentReview.version.digest,
-            visibility: 'CLIENT',
+            visibility: $('noteVisibility').value,
             body: text,
             annotation: pendingAnnotation || null
           }

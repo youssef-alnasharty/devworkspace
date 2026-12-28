@@ -94,14 +94,18 @@ export async function account() {
   a.user = await a.browser.me();
   return a;
 }
-export async function tenant(a, name = 'Synthetic Phase 2 organization') {
+export async function tenant(
+  a,
+  name = 'Synthetic Phase 2 organization',
+  accountPassword = password,
+) {
   const key = crypto.randomUUID();
   const body = { name, description: 'Synthetic test', timezone: 'Africa/Cairo' };
   const r = await a.browser.request('/api/v1/organizations', 'POST', body, {
     'Idempotency-Key': key,
   });
   if (r.status !== 201) throw new Error('Onboarding failed: ' + r.status);
-  await a.browser.login(a.email);
+  await a.browser.login(a.email, accountPassword);
   const ps = (await a.browser.request('/api/v1/me/principals')).json().items;
   const organizationId = r.json().organizationId;
   const principal = ps.find((p) => p.organizationId === organizationId);

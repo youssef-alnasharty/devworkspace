@@ -36,3 +36,9 @@ jobs:
           DW_PREVIEW=1 npm --prefix frontend run build
           pnpm --dir backend exec playwright install --with-deps chromium
           node preview.e2e.mjs
+      - name: Test signed-in reviews with NestJS and PostgreSQL
+        run: |
+          export PATH="$(pg_config --bindir):$PATH"
+          npm --prefix frontend run build
+          cd backend
+          node scripts/demo-run.mjs --test

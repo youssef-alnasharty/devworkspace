@@ -231,7 +231,14 @@ function render() {
   loadPreviewImage();
 }
 
+var previewObject = null;
+function releasePreview() {
+  if (previewObject) URL.revokeObjectURL(previewObject);
+  previewObject = null;
+}
+window.addEventListener('pagehide', releasePreview);
 async function loadPreviewImage() {
+  releasePreview();
   if (!activeOrgId || !activeProjectId || !activeReviewId) return;
   var pvImg = $('pvImg');
   if (!pvImg) return;
@@ -245,7 +252,9 @@ async function loadPreviewImage() {
     });
     if (res.ok) {
       var blob = await res.blob();
-      pvImg.src = URL.createObjectURL(blob);
+      if (!pvImg.isConnected) return;
+      previewObject = URL.createObjectURL(blob);
+      pvImg.src = previewObject;
     }
   } catch (_) {}
 }
@@ -355,6 +364,10 @@ function attachEvents() {
             await loadReview();
             render();
           } catch (err) {
+            if (err.status === 409 || err.status === 412) {
+              window.location.reload();
+              return;
+            }
             console.error('Failed to approve review:', err);
             alert(err.message || 'Failed to approve review');
           }
@@ -410,6 +423,10 @@ function attachEvents() {
             await loadReview();
             render();
           } catch (err) {
+            if (err.status === 409 || err.status === 412) {
+              window.location.reload();
+              return;
+            }
             console.error('Failed to request changes:', err);
             alert(err.message || 'Failed to request changes');
           }

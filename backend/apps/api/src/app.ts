@@ -18,6 +18,7 @@ import {
   loadFoundationConfig,
   ProductApplication,
   type FoundationConfig,
+  type PrivateStorage,
 } from '@devworkspace/server';
 import { createExperimentDatabase, type ExperimentDatabase } from '@devworkspace/database';
 import { createExperimentAuth, type ExperimentAuth } from './experiment/auth.js';
@@ -122,14 +123,15 @@ class ExperimentController {
     return { authenticated: !!result };
   }
 }
-export async function createApi(): Promise<{
+export async function createApi(storage?: PrivateStorage): Promise<{
   app: INestApplication;
   config: FoundationConfig;
   database: ExperimentDatabase | null;
   auth: ExperimentAuth | null;
 }> {
   const config = loadFoundationConfig();
-  const product = process.env.PRODUCT_ENABLED === 'true' ? new ProductApplication() : null;
+  const product =
+    process.env.PRODUCT_ENABLED === 'true' ? new ProductApplication(process.env, storage) : null;
   if (product && config.EXPERIMENT_AUTH_ENABLED === 'true')
     throw new Error('Product and compatibility experiment must run in separate modes');
   const database =

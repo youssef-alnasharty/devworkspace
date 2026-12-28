@@ -1,53 +1,47 @@
-# DevWorkspace Production Deployment Guide
+# Running DevWorkspace
 
-This project is configured for cloud deployment with automated database migrations, Redis queues, and pre-seeded demo data.
+## Public portfolio preview
 
----
+Vercel builds the frontend with `DW_PREVIEW=1`. The preview uses browser storage and a sample dataset. Team and client views simulate roles in the same browser. No sign-in or shared database is provided at the public URL. The Vercel API handler only serves the sample route.
 
-## 1. Quickest Setup: 1-Click Render Blueprint (Backend + Postgres + Redis)
+## Signed-in review demo
 
-Render supports automated Infrastructure-as-Code via the included [`render.yaml`](render.yaml).
+Use a fresh checkout on a local machine as a non-root user. Install Node 24.14.0, pnpm 10.18.1, OpenSSL and PostgreSQL server tools (17 or later). Put `initdb`, `postgres` and `pg_ctl` on PATH. Leave ports 55432, 3001 and 8443 free. Leave DW_PREVIEW unset. Do not use a production shell, an existing database or real customer data.
 
-### Steps:
-1. Push this repository to your GitHub account (`joujou242222/devworkspace`).
-2. Go to [dashboard.render.com](https://dashboard.render.com/) and click **New +** → **Blueprint**.
-3. Connect your `devworkspace` repository.
-4. Render will detect `render.yaml` and automatically provision:
-   - **PostgreSQL Database** (`devworkspace-db`)
-   - **Redis Instance** (`devworkspace-redis`)
-   - **NestJS REST API** (`devworkspace-api`)
-   - **Background Worker** (`devworkspace-worker`)
-5. Click **Apply**.
-6. On startup, `backend/scripts/prod-start.mjs` automatically:
-   - Applies all Prisma database migrations
-   - Pre-seeds the **`demo@agency.com` / `Password123!`** demo agency, clients, projects, and tasks!
+From the repository root run the following commands.
 
----
+```sh
+pnpm --dir backend install --frozen-lockfile
+pnpm --dir backend build
+npm ci --prefix frontend
+npm --prefix frontend run build
+cd backend
+node scripts/demo-run.mjs
+```
 
-## 2. Deploying the Frontend on Vercel
+The launcher creates an isolated PostgreSQL cluster, applies the project's SQL migrations, starts NestJS and serves the built React pages through a local HTTPS proxy. The locally generated certificate is self-signed. No system trust settings are changed.
 
-The frontend is a Vite multi-page application with 36 pages and full Arabic / English bilingual support.
+1. Use two separate browser profiles. Open [the local login](https://localhost:8443/login) in each.
+2. Read the generated team and client sign-ins from `backend/.local/demo-users.json`. Never publish this file or the local environment files. No shared default password is provided.
+3. Sign in with the team account and open the studio link printed by the launcher. Add one team-only note and one shared note.
+4. Sign in with the client account in the other profile and open the client link. Only the shared note should appear. Comment, approve the version and reload the studio page.
+5. Press Ctrl+C to stop. On restart the data persists. Use `node scripts/demo-run.mjs --fresh` to create another pair of accounts and a new review without deleting prior records.
 
-### Steps:
-1. Go to [vercel.com/new](https://vercel.com/new) and import `joujou242222/devworkspace`.
-2. Configure the project:
-   - **Root Directory**: `frontend`
-   - **Framework Preset**: `Vite`
-   - **Build Command**: `npm run build`
-   - **Output Directory**: `dist`
-3. Add Environment Variable:
-   - `BACKEND_URL`: `https://devworkspace-api.onrender.com` (your deployed Render API URL)
-4. Click **Deploy**.
+### Browser verification
 
-> The included `frontend/vercel.json` automatically configures clean extension-less URLs (`/workspace/dashboard`, `/login`, etc.) and proxies `/api/*` to your backend without CORS issues.
+From the backend directory, stop the interactive demo before running these commands.
 
----
+```sh
+pnpm exec playwright install chromium
+node scripts/demo-run.mjs --test
+```
 
-## 3. Demo Account & Credentials
+The test uses two browser contexts and a second client tab. It checks separate home pages, both protected image reads, note filtering in the UI and API, rejection of a client using the studio principal, stale decisions, the exact version and digest, and persisted results. It creates a new fixture and stops the local servers when finished.
 
-Once deployed, the login page features a 1-click **Auto-fill** button for immediate access:
+### Scope
 
-- **Email**: `demo@agency.com`
-- **Password**: `Password123!`
-- **Organization**: `Studio Velocity`
-- **Language Toggle**: Full instant swap between Arabic (RTL) and English.
+Account creation, invitation acceptance, permissions, feedback and approvals use the product API and PostgreSQL. The fixture reads verification messages from the isolated local outbox instead of sending mail. Only the bundled dashboard image is available through a read-only storage adapter. User uploads, scanning, background delivery, real email and multi-host deployment are outside this demo.
+
+## Hosting the full application
+
+The existing Render blueprint and legacy seed and startup scripts are experimental. Do not run the local launcher or its fixture seeder in production. A hosted installation needs a separate migration step, restricted runtime roles, managed secrets, private versioned storage, processing and delivery workers, and a same-origin gateway for the authenticated API. Setting BACKEND_URL alone does not change the Vercel preview. Keep the public demo separate until these services are configured and verified.

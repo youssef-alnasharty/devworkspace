@@ -1,5 +1,8 @@
 # DevWorkspace
 
+[Run the signed-in team and client demo locally](DEPLOYMENT.md#signed-in-review-demo) · React, NestJS and PostgreSQL
+
+
 [Open the demo](https://devworkspace-five.vercel.app/login) · [Product overview](https://devworkspace-five.vercel.app/) · [Review logic](frontend/src/model.js)
 
 An English and Arabic project workspace for creative agencies. Assign tasks, collect feedback at specific points on an image, and record which version the client approved.
