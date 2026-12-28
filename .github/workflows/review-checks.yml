@@ -42,3 +42,12 @@ jobs:
           npm --prefix frontend run build
           cd backend
           node scripts/demo-run.mjs --test
+          node scripts/demo-run.mjs --test --reviewer
+      - name: Build and check the disposable review container
+        run: |
+          docker build -f Reviewer.Dockerfile -t dw-review .
+          export STUDIO_CODE="$(openssl rand -hex 24)" CLIENT_CODE="$(openssl rand -hex 24)"
+          docker run -d --name review -p 127.0.0.1:10000:10000 -e REVIEW_ORIGIN=https://demo.invalid -e STUDIO_CODE -e CLIENT_CODE dw-review
+          trap 'docker logs --tail 40 review || true; docker rm -f review' EXIT
+          curl --retry 30 --retry-delay 2 --retry-all-errors --max-time 4 --fail http://127.0.0.1:10000/healthz
+          curl -fsS -H 'Host: demo.invalid' http://127.0.0.1:10000/ | grep -q 'Invitation code'

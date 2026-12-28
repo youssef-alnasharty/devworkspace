@@ -6,6 +6,7 @@ import { resolve } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { request } from './http.mjs';
 
+const hosted = process.argv.includes('--reviewer');
 const smoke = process.argv.includes('--test');
 const db = '.local/review-demo-pg',
   marker = '.local/pg-owner.json';
@@ -87,7 +88,29 @@ try {
   }
   if (smoke || process.argv.includes('--fresh') || !existsSync('.local/demo-users.json'))
     node('demo-seed');
-  if (smoke) node('demo-test');
+  if (hosted) {
+    const { serveReviewer } = await import('./reviewer.mjs');
+    const { server: gateway, keys } = await serveReviewer(smoke);
+    try {
+      if (smoke)
+        await new Promise((done, fail) => {
+          const child = spawn(process.execPath, ['scripts/demo-test.mjs'], {
+            stdio: 'inherit',
+            env: { ...process.env, REVIEW_TEST: JSON.stringify(keys) },
+          });
+          child.once('error', fail);
+          child.once('exit', (code) =>
+            code === 0 ? done() : fail(Error('Reviewer check failed')),
+          );
+        });
+      else {
+        console.log('Invitation gateway ready');
+        if (await closed) throw Error('API stopped');
+      }
+    } finally {
+      gateway.close();
+    }
+  } else if (smoke) node('demo-test');
   else {
     console.log(
       'Sign in at https://localhost:8443/login using backend/.local/demo-users.json in separate browser profiles. Press Ctrl+C to stop.',

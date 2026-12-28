@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { chromium } from '@playwright/test';
 const data = JSON.parse(readFileSync('.local/demo-users.json'));
-const root = 'https://localhost:8443';
+const keys = JSON.parse(process.env.REVIEW_TEST || 'null');
+const root = keys ? 'https://localhost:9443' : 'https://localhost:8443';
 const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH });
 async function enter(role) {
   const ctx = await browser.newContext({ ignoreHTTPSErrors: true });
@@ -17,6 +18,41 @@ async function enter(role) {
     console.log(role, d.message());
     await d.dismiss();
   });
+  if (keys) {
+    assert.equal((await p.request.get(root + '/healthz', { timeout: 6000 })).status(), 200);
+    assert.equal((await p.request.get(root + '/api/v1/me')).status(), 403);
+    assert.equal(
+      (
+        await p.request.post(root + '/enter', {
+          headers: { Origin: root },
+          form: { code: 'wrong' },
+        })
+      ).status(),
+      403,
+    );
+    assert.equal(
+      (
+        await p.request.post(root + '/enter', {
+          headers: { Origin: 'https://other.invalid' },
+          form: { code: keys[0] },
+        })
+      ).status(),
+      403,
+    );
+    await p.goto(root);
+    await p.fill('#code', keys[role === 'team' ? 0 : 1]);
+    await p.click('button');
+    await p.waitForURL(
+      root + (role === 'team' ? '/project/project-review' : '/portal/portal-review') + path,
+    );
+    assert.equal(
+      (
+        await p.request.post(root + '/api/v1/identity/register', { headers: { Origin: root } })
+      ).status(),
+      403,
+    );
+    return p;
+  }
   await p.goto(root + '/login');
   await p.fill('#e', data[role].email);
   await p.fill('#p', data[role].password);
