@@ -1,12 +1,12 @@
 /**
  * Production & Demo Database Seed Script for DevWorkspace
- * 
+ *
  * Pre-populates:
  *   1. Demo Account: demo@agency.com / Password123!
  *   2. Agency Organization: "Studio Velocity"
  *   3. 3 Active Clients: Nile Beverages, Apex Retail, Zenith Labs
  *   4. 3 Realistic Projects with Milestones, Tasks, Checklists, and Deliverables
- * 
+ *
  * Works against both local dev and live deployed instances (via API or DATABASE_URL).
  */
 
@@ -20,7 +20,9 @@ process.env.NODE_TLS_REJECT_UNAUTHORIZED = '0';
 let cookies = {};
 
 function getCookieHeader() {
-  return Object.entries(cookies).map(([k, v]) => `${k}=${v}`).join('; ');
+  return Object.entries(cookies)
+    .map(([k, v]) => `${k}=${v}`)
+    .join('; ');
 }
 
 function parseCookies(res) {
@@ -51,7 +53,9 @@ async function apiCall(path, options = {}) {
     body = JSON.stringify(body);
   }
 
-  const url = path.startsWith('http') ? path : `${API_BASE}${path.startsWith('/') ? path : '/' + path}`;
+  const url = path.startsWith('http')
+    ? path
+    : `${API_BASE}${path.startsWith('/') ? path : '/' + path}`;
   const res = await fetch(url, { method, headers, body });
   parseCookies(res);
 
@@ -87,7 +91,7 @@ export async function seedDemoData() {
   let loginRes = await apiCall('/identity/login', {
     method: 'POST',
     headers: { 'x-csrf-token': csrf },
-    body: { email: demoEmail, password: demoPassword }
+    body: { email: demoEmail, password: demoPassword },
   });
 
   if (!loginRes.ok) {
@@ -96,7 +100,7 @@ export async function seedDemoData() {
     const regRes = await apiCall('/identity/register', {
       method: 'POST',
       headers: { 'x-csrf-token': csrf },
-      body: { name: demoName, email: demoEmail, password: demoPassword }
+      body: { name: demoName, email: demoEmail, password: demoPassword },
     });
 
     if (!regRes.ok) {
@@ -108,7 +112,9 @@ export async function seedDemoData() {
       try {
         const { Pool } = await import('pg');
         const pool = new Pool({ connectionString: process.env.DATABASE_URL });
-        await pool.query('UPDATE public.user SET email_verified = true WHERE email = $1', [demoEmail]);
+        await pool.query('UPDATE public.user SET email_verified = true WHERE email = $1', [
+          demoEmail,
+        ]);
         await pool.end();
         console.log(`Verified ${demoEmail} directly in PostgreSQL.`);
       } catch (dbErr) {
@@ -121,7 +127,7 @@ export async function seedDemoData() {
     loginRes = await apiCall('/identity/login', {
       method: 'POST',
       headers: { 'x-csrf-token': csrf },
-      body: { email: demoEmail, password: demoPassword }
+      body: { email: demoEmail, password: demoPassword },
     });
   }
 
@@ -146,8 +152,8 @@ export async function seedDemoData() {
       body: {
         name: 'Studio Velocity',
         description: 'Digital Delivery & Creative Production Agency',
-        timezone: 'UTC'
-      }
+        timezone: 'UTC',
+      },
     });
 
     if (orgRes.ok) {
@@ -157,7 +163,7 @@ export async function seedDemoData() {
       await apiCall('/identity/login', {
         method: 'POST',
         headers: { 'x-csrf-token': csrf },
-        body: { email: demoEmail, password: demoPassword }
+        body: { email: demoEmail, password: demoPassword },
       });
       princRes = await apiCall('/me/principals');
       principals = princRes.data?.items || [];
@@ -175,7 +181,7 @@ export async function seedDemoData() {
 
   // Check if clients already exist
   const clientsRes = await apiCall(`/organizations/${orgId}/clients?limit=10`, {
-    headers: { 'x-organization-principal': principalId }
+    headers: { 'x-organization-principal': principalId },
   });
   const existingClients = clientsRes.data?.items || [];
 
@@ -184,7 +190,7 @@ export async function seedDemoData() {
     const clientDefs = [
       { name: 'Nile Beverages', description: 'FMCG & Soft Drinks Brand' },
       { name: 'Apex Retail', description: 'Omnichannel Fashion & Retail Chain' },
-      { name: 'Zenith Labs', description: 'Biotech & Health Innovations' }
+      { name: 'Zenith Labs', description: 'Biotech & Health Innovations' },
     ];
 
     for (const cDef of clientDefs) {
@@ -193,9 +199,9 @@ export async function seedDemoData() {
         method: 'POST',
         headers: {
           'x-csrf-token': csrf,
-          'x-organization-principal': principalId
+          'x-organization-principal': principalId,
         },
-        body: { name: cDef.name, description: cDef.description, status: 'ACTIVE' }
+        body: { name: cDef.name, description: cDef.description, status: 'ACTIVE' },
       });
 
       if (cRes.ok) {
@@ -208,15 +214,20 @@ export async function seedDemoData() {
           method: 'POST',
           headers: {
             'x-csrf-token': csrf,
-            'x-organization-principal': principalId
+            'x-organization-principal': principalId,
           },
           body: {
             client_id: c.id,
-            name: c.name === 'Nile Beverages' ? 'Summer Campaign Film' : (c.name === 'Apex Retail' ? 'Brand Identity Redesign' : 'Mobile Showcase 2026'),
+            name:
+              c.name === 'Nile Beverages'
+                ? 'Summer Campaign Film'
+                : c.name === 'Apex Retail'
+                  ? 'Brand Identity Redesign'
+                  : 'Mobile Showcase 2026',
             description: `Full deliverables, media assets, and creative review for ${c.name}`,
             portal_enabled: true,
-            status: 'ACTIVE'
-          }
+            status: 'ACTIVE',
+          },
         });
 
         if (pRes.ok) {
@@ -229,9 +240,9 @@ export async function seedDemoData() {
             method: 'POST',
             headers: {
               'x-csrf-token': csrf,
-              'x-organization-principal': principalId
+              'x-organization-principal': principalId,
             },
-            body: { membership_id: principalId, role: 'MANAGER', status: 'ACTIVE' }
+            body: { membership_id: principalId, role: 'MANAGER', status: 'ACTIVE' },
           });
           const memberId = memRes.data?.id;
 
@@ -241,9 +252,9 @@ export async function seedDemoData() {
             method: 'POST',
             headers: {
               'x-csrf-token': csrf,
-              'x-organization-principal': principalId
+              'x-organization-principal': principalId,
             },
-            body: { title: 'Phase 1 Delivery & Review', position: 0, status: 'OPEN' }
+            body: { title: 'Phase 1 Delivery & Review', position: 0, status: 'OPEN' },
           });
 
           // Create Task
@@ -252,31 +263,41 @@ export async function seedDemoData() {
             method: 'POST',
             headers: {
               'x-csrf-token': csrf,
-              'x-organization-principal': principalId
+              'x-organization-principal': principalId,
             },
             body: {
-              title: c.name === 'Nile Beverages' ? 'Complete storyboard cut' : 'Prepare creative assets presentation',
+              title:
+                c.name === 'Nile Beverages'
+                  ? 'Complete storyboard cut'
+                  : 'Prepare creative assets presentation',
               description: 'Review with client stakeholders and sign off on first revision',
               milestone_id: mRes.data?.id,
               assignee_id: memberId,
               priority: 'HIGH',
               status: 'IN_PROGRESS',
-              position: 0
-            }
+              position: 0,
+            },
           });
 
           if (tRes.ok) {
             console.log(`      + Created task: ${tRes.data.title}`);
             // Add checklist item
             csrf = await getCsrfToken();
-            await apiCall(`/organizations/${orgId}/projects/${proj.id}/tasks/${tRes.data.id}/checklist`, {
-              method: 'POST',
-              headers: {
-                'x-csrf-token': csrf,
-                'x-organization-principal': principalId
+            await apiCall(
+              `/organizations/${orgId}/projects/${proj.id}/tasks/${tRes.data.id}/checklist`,
+              {
+                method: 'POST',
+                headers: {
+                  'x-csrf-token': csrf,
+                  'x-organization-principal': principalId,
+                },
+                body: {
+                  label: 'Audio level check & HDR color export',
+                  position: 0,
+                  completed: false,
+                },
               },
-              body: { label: 'Audio level check & HDR color export', position: 0, completed: false }
-            });
+            );
           }
         }
       }
@@ -289,7 +310,7 @@ export async function seedDemoData() {
 }
 
 if (process.argv[1] && process.argv[1].endsWith('seed-production-demo.mjs')) {
-  seedDemoData().catch(err => {
+  seedDemoData().catch((err) => {
     console.error('Seed error:', err);
     process.exit(1);
   });

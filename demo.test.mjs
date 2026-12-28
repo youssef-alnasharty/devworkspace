@@ -1,7 +1,13 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import handler from "./frontend/api/index.js";
-import { apply, seed, date, stats } from "./frontend/src/model.js";
+import {
+  apply,
+  seed,
+  date,
+  stats,
+  visibleNotes,
+} from "./frontend/src/model.js";
 function request(method = "GET", url = "/api/v1/preview") {
   let code;
   const res = {
@@ -82,4 +88,50 @@ test("Only matching client can decide the current version once", () => {
   assert.throws(() =>
     apply(e, "changes", { ...latest, name: "Retry" }, client),
   );
+});
+test("Internal notes stay out of client history, including pin numbers", () => {
+  const d = seed(),
+    r = d.reviews[0],
+    client = d.projects[0].client;
+  const pin = {
+    project: r.project,
+    review: r.id,
+    version: r.versions.at(-1).id,
+    name: "Private",
+    x: 0,
+    y: 1,
+    visibility: "internal",
+  };
+  assert.throws(() => apply(d, "pin", pin, client));
+  assert.throws(() => apply(d, "pin", { ...pin, visibility: "typo" }));
+  const withNote = apply(d, "pin", pin);
+  const v = withNote.reviews[0].versions.at(-1);
+  assert.equal(visibleNotes(v, false).length, 1);
+  assert.deepEqual(visibleNotes(v, true), []);
+  assert.throws(() => apply(withNote, "changes", { ...pin, name: "" }, client));
+  assert.deepEqual(
+    visibleNotes(
+      { notes: [{ text: "Legacy" }, { visibility: "unknown" }] },
+      true,
+    ),
+    [{ text: "Legacy" }],
+  );
+});
+test("A project cannot close during review or accept new reviews after completion", () => {
+  const d = seed(),
+    r = d.reviews[0],
+    client = d.projects[0].client;
+  const done = { project: r.project, status: "done" };
+  assert.throws(() => apply(d, "status", done), /pending/);
+  const approved = apply(
+    d,
+    "approved",
+    { project: r.project, review: r.id, version: r.versions.at(-1).id },
+    client,
+  );
+  const closed = apply(approved, "status", done);
+  const upload = { project: r.project, name: "New", file: "sample" };
+  assert.throws(() => apply(closed, "review", upload));
+  const reopened = apply(closed, "status", { ...done, status: "active" });
+  assert.equal(stats(apply(reopened, "review", upload), r.project).open, 1);
 });

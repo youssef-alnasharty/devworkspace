@@ -1,3 +1,4 @@
+import { applicationOrigin } from './origin.js';
 import { randomBytes, randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import { schemas, uuid, coreQuery } from '@devworkspace/contracts';
@@ -26,14 +27,22 @@ export interface ProductResponse {
   headers?: Record<string, string>;
 }
 export function productConfig(env: NodeJS.ProcessEnv) {
-  for (const key of ['POSTGRES_PASSWORD', 'DATABASE_URL', 'PRODUCT_WORKER_URL', 'PRODUCT_MIGRATION_URL']) {
+  for (const key of [
+    'POSTGRES_PASSWORD',
+    'DATABASE_URL',
+    'PRODUCT_WORKER_URL',
+    'PRODUCT_MIGRATION_URL',
+  ]) {
     if (env[key] !== undefined) throw new Error('Unexpected database setting in API environment');
   }
   const dbUrl = env.PRODUCT_API_URL;
   const identityUrl = env.PRODUCT_IDENTITY_URL;
   const mailKey = env.PRODUCT_MAIL_KEY;
   const secret = env.BETTER_AUTH_SECRET;
-  for (const [value, role] of [[dbUrl, 'dw2_api'], [identityUrl, 'dw2_identity']] as const) {
+  for (const [value, role] of [
+    [dbUrl, 'dw2_api'],
+    [identityUrl, 'dw2_identity'],
+  ] as const) {
     const url = new URL(value ?? '');
     if (!['postgresql:', 'postgres:'].includes(url.protocol) || url.username !== role)
       throw new Error('Incorrect database role for product service');
@@ -63,11 +72,12 @@ export class ProductApplication {
   readonly organizations;
   readonly files;
   readonly media;
-  readonly origin = (process.env.APP_ORIGIN || 'https://localhost:8443').replace(/\/$/, '');
+  readonly origin: string;
   readonly config;
   readonly notifications;
   constructor(env: NodeJS.ProcessEnv = process.env) {
     this.config = productConfig(env);
+    this.origin = applicationOrigin(env);
     this.identity = createProductIdentity(
       this.config.PRODUCT_IDENTITY_URL,
       this.config.BETTER_AUTH_SECRET,

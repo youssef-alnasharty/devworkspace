@@ -184,6 +184,7 @@ test('resource lifecycle cancels atomically, never reopens history, blocks compl
   good(await patchProject({ portal_enabled: true }), 200);
   assert.equal((await read(c)).status, 'CANCELLED');
   good(await patchProject({ status: 'COMPLETED' }), 200);
+  assert.equal((await read(c)).canResolve, false);
   good(await patchProject({ status: 'ACTIVE' }), 200);
   c = await open();
   d = good(await req(base + '/deliverables/' + d.id), 200);
@@ -197,6 +198,14 @@ test('resource lifecycle cancels atomically, never reopens history, blocks compl
     200,
   );
   assert.equal((await read(c)).status, 'CANCELLED');
+  const archivedList = good(
+    await approver.request(root + '/portal' + base + '/reviews', 'GET', undefined, {
+      'X-Organization-Principal': f.approver2.id,
+    }),
+    200,
+  );
+  assert.equal(archivedList.total, 0);
+  assert.deepEqual(archivedList.items, []);
   // Each immutable version gets a separately processed asset.
   const upload2 = await cleanUpload();
   d = good(

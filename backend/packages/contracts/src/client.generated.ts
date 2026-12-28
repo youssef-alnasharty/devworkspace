@@ -130,6 +130,8 @@ export type auditPage = {
     target_id: string;
     request_id: string;
     capacity: string | null;
+    actor_name: string | null;
+    actor_email: string | null;
     created_at: string;
   }>;
   total: number;

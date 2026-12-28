@@ -1,0 +1,38 @@
+name: Review checks
+on:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      NEXT_TELEMETRY_DISABLED: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.14.0'
+      - run: npm install --global pnpm@10.18.1
+      - name: Build and verify the application
+        working-directory: backend
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm build
+          pnpm check
+      - name: Test feedback queries in disposable PostgreSQL
+        working-directory: tools/feedback-check
+        run: |
+          npm ci
+          npm test
+      - name: Test the bilingual portfolio preview
+        run: |
+          node --test demo.test.mjs
+          npm ci --prefix frontend
+          DW_PREVIEW=1 npm --prefix frontend run build
+          pnpm --dir backend exec playwright install --with-deps chromium
+          node preview.e2e.mjs

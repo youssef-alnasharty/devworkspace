@@ -39,3 +39,19 @@ test('contracts are browser-safe and dynamic import bypass is rejected', () => {
     0,
   );
 });
+test('application origin is normalized for exact comparisons and rejects remote HTTP', () => {
+  for (const APP_ORIGIN of [
+    'http://example.com',
+    'https://example.com/app',
+    'https://example.com?query',
+    'https://example.com/#anchor',
+    'https://user@example.com',
+    'ftp://localhost',
+  ])
+    assert.throws(() => loadFoundationConfig({ APP_ORIGIN }));
+  assert.throws(() =>
+    loadFoundationConfig({ NODE_ENV: 'production', APP_ORIGIN: 'http://localhost:3000' }),
+  );
+  for (const origin of ['http://localhost:3000', 'http://127.0.0.1:5200', 'https://example.com'])
+    assert.equal(loadFoundationConfig({ APP_ORIGIN: origin + '/' }).APP_ORIGIN, origin);
+});
